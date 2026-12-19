@@ -59,17 +59,30 @@ Learning OOP is built to run as a **Claude artifact** on claude.ai. There:
 - each person uses **their own Claude account** for the AI coach (they approve it on first use)
 - progress is saved privately per user and syncs across devices
 
-### Running it elsewhere
-You can open `index.html` in any browser or host it on GitHub Pages. Outside claude.ai:
-- the layout, themes and saved data work (data is kept in that browser only)
-- **the AI features (skill map, plans, tests, grading) do not work**, because they use Claude's in-artifact AI access
+### Running it elsewhere (GitHub Pages or your computer)
+Open `index.html` in a browser, or turn on GitHub Pages for this repo. Outside claude.ai the AI coach needs **your own API key**:
 
-To make it fully standalone, the `ai()` function in `index.html` would need to call an AI API through your own small backend (never put an API key in the page itself).
+1. Open **Settings → AI connection**.
+2. Choose a provider:
+   - **Anthropic (Claude)**: paste your Anthropic API key; the model defaults to `claude-sonnet-5-5`.
+   - **OpenAI-compatible**: enter the base URL (OpenAI, OpenRouter, or another compatible service), the model id and your key. OpenRouter gives access to many models with one key.
+3. Click **Save and test**.
+
+Notes:
+- The key is stored only in your browser (`localStorage`), never in the code or on GitHub.
+- Usage is billed by your provider.
+- Don't save a key on a shared computer. Use **Remove key** when you're done.
+- Some providers block requests sent directly from a browser; the test tells you if yours does.
+- Progress is saved in that browser only.
 
 ## Tech
 - One self-contained `index.html`: HTML, CSS and plain JavaScript, no build step
 - Fonts: Space Grotesk and Inter (Google Fonts)
-- Uses the Claude artifact runtime (`claude.use("sample")` for AI, `claude.use("db")` for per-user storage) when available, with a `localStorage` fallback
+- On claude.ai: uses the Claude artifact runtime (`claude.use("sample")` for AI, `claude.use("db")` for per-user storage)
+- Elsewhere: calls the Anthropic or an OpenAI-compatible API with the user's own key, and saves progress in `localStorage`
+
+## Contributing
+Contributions are welcome through pull requests. See [CONTRIBUTING.md](CONTRIBUTING.md). Every change is reviewed by the maintainer before it is merged.
 
 ## Limits
 - The coach's knowledge of tools is current to its training data, not live web data. Use **Add skill** for anything newer.

@@ -252,8 +252,41 @@ async function initAI(){try{sample=await claude.use('sample')}catch(e){sample=nu
 
 /* ---------- AI ---------- */
 const sys=()=>`You are the coach inside "Learning OOP", a focused learning app. Today is ${today()}. The learner's subject is: ${S.subject||'not chosen yet'}. Stay strictly on this subject. Reply with valid JSON only, no text outside the JSON.`;
+const AIKEY='learning-oop-ai';
+function getCfg(){try{const c=JSON.parse(localStorage.getItem(AIKEY)||'null');return c&&c.key?c:null}catch(e){return null}}
+function parseJSON(t){
+  t=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim();
+  try{return JSON.parse(t)}catch(e){}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  throw new Error('The AI reply was not in the expected format. Try again.');
+}
+async function byoCall(c,prompt){
+  let res,data;
+  try{
+    if(c.provider==='anthropic'){
+      res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':c.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:c.model||'claude-sonnet-5-5',max_tokens:8000,messages:[{role:'user',content:prompt}]})});
+    }else{
+      const base=(c.base||'https://openrouter.ai/api/v1').replace(/\/+$/,'');
+      res=await fetch(base+'/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+c.key},body:JSON.stringify({model:c.model,max_tokens:8000,messages:[{role:'user',content:prompt}]})});
+    }
+  }catch(e){throw new Error('Could not reach the AI provider. Check the address, your connection, or whether this provider allows requests from a browser.')}
+  try{data=await res.json()}catch(e){data=null}
+  if(!res.ok){
+    const m=data&&(data.error&&(data.error.message||data.error)||data.message);
+    if(res.status===401||res.status===403)throw new Error('Your API key was rejected. Check it in Settings → AI connection.');
+    if(res.status===429)throw new Error('Your API provider is rate-limiting you or you are out of credit. Wait and try again.');
+    throw new Error('AI provider error ('+res.status+'): '+String(m||'unknown').slice(0,200));
+  }
+  const text=c.provider==='anthropic'?(data.content||[]).filter(x=>x.type==='text').map(x=>x.text).join(''):(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content)||'';
+  return parseJSON(text);
+}
 async function ai(prompt,tier){
-  if(!sample)throw new Error('The AI coach is not available in this view. Open Learning OOP on claude.ai while signed in to your Claude account.');
+  if(!sample){
+    const c=getCfg();
+    if(c)return byoCall(c,prompt);
+    throw new Error('No AI is connected. Open Learning OOP on claude.ai with your Claude account, or add your own API key in Settings → AI connection.');
+  }
   try{return await sample.json(prompt,{modelTier:tier||'default'})}
   catch(e){
     if(e&&e.code==='not_granted')throw new Error('Learning OOP needs your permission to use Claude. Allow it when asked, then try again.');
@@ -462,6 +495,20 @@ function reportText(){
   return t;
 }
 
+function aiSection(){
+  if(sample)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p class="mute">Connected through your Claude account.</p></div>`;
+  const c=getCfg()||{},pr=ui.aiProv||c.provider||'anthropic';
+  return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3>
+  <p class="mute">Running outside claude.ai? Add your own API key to use the AI coach. ${getCfg()?'<span class="badge ok">Key saved</span>':'<span class="badge line">No key</span>'}</p>
+  <div class="grid">
+   <div><label class="f" for="aiProv">Provider</label><select id="aiProv"><option value="anthropic" ${pr==='anthropic'?'selected':''}>Anthropic (Claude)</option><option value="openai" ${pr==='openai'?'selected':''}>OpenAI-compatible (OpenAI, OpenRouter, others)</option></select></div>
+   ${pr==='openai'?`<div><label class="f" for="aiBase">Base URL</label><input type="url" id="aiBase" value="${esc(c.provider==='openai'&&c.base||'https://openrouter.ai/api/v1')}"></div>`:''}
+   <div><label class="f" for="aiModel">Model name</label><input type="text" id="aiModel" placeholder="${pr==='anthropic'?'claude-sonnet-5-5':'e.g. the model id from your provider'}" value="${esc(c.provider===pr?c.model||'':pr==='anthropic'?'claude-sonnet-5-5':'')}"></div>
+   <div><label class="f" for="aiKey">API key</label><input type="password" id="aiKey" autocomplete="off" placeholder="${getCfg()?'Saved (type to replace)':'Paste your key'}"></div>
+  </div>
+  <div class="row" style="margin-top:12px">${busyBtn('aiTest','Save and test','aiSave')}${getCfg()?'<button class="btn alt" data-act="aiRemove">Remove key</button>':''}</div>
+  <p class="small mute" style="margin-top:10px">Your key is stored only in this browser, never in the app's code or on GitHub. Usage is billed by your provider. Don't save a key on a shared computer. Some providers block requests from browsers; the test will tell you.</p></div>`;
+}
 function swatch(v){return`<div class="sw" style="background:${v?v.bg:'linear-gradient(90deg,#fff 50%,#0b0b0b 50%)'}">${v?`<i style="background:${v.ink}"></i><i style="background:${v.acc}"></i>`:''}</div>`}
 function prefsView(){
   const m=ui.maker,cr=contrast(m.bg,m.ink),okC=cr>=4.5,pv=fromCustom(m);
@@ -476,6 +523,7 @@ function prefsView(){
   <div class="prev" id="mkPrev" style="background:${pv.bg};color:${pv.ink}"><b>Preview</b> · Body text looks like this. <span style="background:${pv.acc};color:${pv.accInk};padding:3px 10px;border-radius:99px;font-size:14px">Passed · 82%</span><div style="background:${pv.card};border-radius:8px;padding:8px;margin-top:8px;font-size:14px">A card on this background</div></div>
   <p class="small" id="mkMsg" style="color:${okC?'inherit':'var(--bad)'}">${okC?`Readable (contrast ${cr.toFixed(1)}:1).`:`Text is hard to read on this background (contrast ${cr.toFixed(1)}:1, needs 4.5). Pick a darker or lighter text colour.`}</p>
   <button class="btn" data-act="saveTheme" id="mkSave" ${okC?'':'disabled'}>Save and use theme</button></div></div>
+  ${aiSection()}
   ${S.subject?`<div class="sect"><h3 style="margin-bottom:12px">Plan & target</h3><p>Edit your skill levels, or change your target, deadline or plan type. A new plan restarts unit progress; test history stays.</p><div class="row"><button class="btn alt" data-act="goStep" data-v="2">Edit skills</button><button class="btn alt" data-act="goStep" data-v="3">Change target</button></div></div>
   <div class="sect"><h3 style="margin-bottom:12px">Subject</h3><p>Learning OOP handles one subject at a time. Starting a new subject clears your current subject, plan, history and report. Themes are kept.</p><button class="btn alt" style="border-color:var(--bad);color:var(--bad)" data-act="reset">${ui.confirm==='reset'?'Tap again to clear everything':'Start a new subject'}</button></div>`:''}
   ${storeNote?`<p class="small mute">${esc(storeNote)}</p>`:''}`;
@@ -491,7 +539,7 @@ function render(){
   if(!allowed.includes(ui.view))ui.view='setup';
   $('#nav').innerHTML=(S.plan?`<div class="grp">Learn</div>${link('plan','Plan')}${link('project','Final project')}<div class="grp">Progress</div>${link('dashboard','Dashboard & report')}`:`<div class="grp">Get started</div>${link('setup','Setup')}`)+`<div class="end"><div class="grp">Account</div>${link('prefs','Settings')}<div class="saved" id="savedTag">${canSave?'':'Not saving'}</div></div>`;
   const v={setup:setupView,plan:planView,dashboard:dashView,project:projectView,report:reportView,prefs:prefsView}[ui.view]();
-  const warn=!sample&&ui.view!=='prefs'?`<p class="card small">The AI coach is not available in this view. Open Learning OOP on claude.ai while signed in to your own Claude account to generate skills, plans and tests.</p>`:'';
+  const warn=!sample&&!getCfg()&&ui.view!=='prefs'?`<p class="card small">No AI is connected. Open Learning OOP on claude.ai with your Claude account, or <a href="#prefs" style="color:var(--ink);font-weight:600">add your own API key in Settings</a>.</p>`:'';
   const note=!canSave?`<p class="err">${esc(storeNote)}</p>`:'';
   $('#main').innerHTML=`<div class="wrap">${note}${warn}${ui.err?`<p class="err" role="alert">${esc(ui.err)}</p>`:''}${v}</div>`;
 }
@@ -645,6 +693,20 @@ Return {"tasks":[{"score":0,"feedback":"1 to 2 sentences"}],"overall":"2 short s
     });
   },
   closeTest(){ui.test=null;render()},
+  aiSave(){
+    const old=getCfg()||{},provider=$('#aiProv').value,key=($('#aiKey').value||'').trim()||(old.provider===provider?old.key:''),model=($('#aiModel').value||'').trim(),base=$('#aiBase')?($('#aiBase').value||'').trim():'';
+    if(!key){ui.err='Paste your API key first.';render();return}
+    if(!model){ui.err='Enter a model name.';render();return}
+    if(provider==='openai'&&!/^https:\/\//.test(base)){ui.err='The base URL must start with https://';render();return}
+    const cfg={provider,key,model,base};
+    run('aiTest',async()=>{
+      const r=await byoCall(cfg,'Reply with exactly this JSON and nothing else: {"ok":true}');
+      if(!r||r.ok!==true)throw new Error('The model answered, but not in the expected format. Try a stronger model.');
+      try{localStorage.setItem(AIKEY,JSON.stringify(cfg))}catch(e){throw new Error('This browser would not save the key.')}
+      ui.aiProv='';ui.err='';
+    });
+  },
+  aiRemove(){try{localStorage.removeItem(AIKEY)}catch(e){}ui.aiProv='';render()},
   brief(){
     run('brief',async()=>{
       const r=await ai(`${sys()}
@@ -710,6 +772,7 @@ wide.addEventListener('change',syncMenu);syncMenu();
 document.addEventListener('change',e=>{
   const el=e.target;
   if(el.dataset.have!=null){const i=+el.dataset.have,k=S.skills[i];k.have=el.checked;if(el.checked&&!k.pct)k.pct=30;if(!el.checked){k.verified=false;if(ui.place&&ui.place.i===i)ui.place=null}save();render();return}
+  if(el.id==='aiProv'){ui.aiProv=el.value;render();return}
   if(el.dataset.incl!=null){S.skills[+el.dataset.incl].include=el.checked;save();render();return}
   if(el.dataset.set){const key=el.dataset.set,v=key==='mode'?el.value:+el.value;S.target[key]=v;if(key==='days'&&v>90&&S.target.mode==='day')S.target.mode='week';save();render();return}
   if(el.dataset.pq!=null){ui.place.ans[+el.dataset.pq]=+el.value;return}
