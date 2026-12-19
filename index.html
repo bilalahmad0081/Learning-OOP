@@ -256,7 +256,7 @@ const sys=()=>`You are the coach inside "Learning OOP", a focused learning app. 
 const AIKEY='learning-oop-ai';
 const inArtifact=typeof window.claude!=='undefined'&&!!window.claude&&typeof window.claude.use==='function';
 const APPURL='https://claude.ai/artifact/4tYm3hLJimnoa21d6Uh79A';
-const aiHelp=()=>`<p class="small mute" style="margin:10px 0 0">Already signed in and still seeing this? The owner's sharing settings for this link may not include AI access for your account. Ask the person who shared it, or open the GitHub version and use your own API key.</p>`;
+const aiHelp=()=>`<p class="small mute" style="margin:10px 0 0">Can't duplicate? You can also use the GitHub version with your own API key.</p>`;
 function getCfg(){try{const c=JSON.parse(localStorage.getItem(AIKEY)||'null');return c&&c.key?c:null}catch(e){return null}}
 function parseJSON(t){
   t=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim();
@@ -287,7 +287,7 @@ async function byoCall(c,prompt){
 }
 async function ai(prompt,tier){
   if(!sample){
-    if(inArtifact)throw new Error(aiState==='checking'?'Still connecting to your Claude account. Try again in a moment.':'Your Claude account is not connected. Use the Connect your Claude account box above, then press Try again.');
+    if(inArtifact)throw new Error(aiState==='checking'?'Still connecting to your Claude account. Try again in a moment.':'The AI coach is not connected. See the box at the top of this page.');
     const c=getCfg();
     if(c)return byoCall(c,prompt);
     throw new Error('No AI is connected. Open Learning OOP on claude.ai with your Claude account, or add your own API key in Settings → AI connection.');
@@ -503,7 +503,7 @@ function reportText(){
 function aiSection(){
   if(sample)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p class="mute">Connected through your Claude account.</p></div>`;
   if(inArtifact&&aiState==='checking')return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p class="mute"><span class="spin"></span>Connecting to your Claude account…</p></div>`;
-  if(inArtifact)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p>${'<b>Connect your Claude account</b><br><span class="small">Learning OOP uses your own Claude account for the AI coach. Signed out? Sign in to Claude in this browser using the button below. It brings you straight back to Learning OOP, not to a new chat. Then press <b>Try again</b>.</span>'}</p><div class="row"><a class="btn alt" href="${APPURL}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Sign in and open Learning OOP</a>${busyBtn('retry','Try again','retryAI','btn')}</div>${aiHelp()}</div>`;
+  if(inArtifact)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><div>${'<b>The AI coach is not connected yet</b><br><span class="small">Learning OOP uses your own Claude account for the AI coach.</span><ul class="small" style="margin:8px 0 0;padding-left:20px"><li><b>Not signed in?</b> Use <b>Log in</b> at the top of this page, then press <b>Try again</b>.</li><li><b>Signed in and still seeing this?</b> Press <b>Duplicate</b> at the top right of this page. It makes your own copy of Learning OOP, which runs on your Claude account.</li></ul>'}</div><div class="row">${busyBtn('retry','Try again','retryAI','btn')}</div>${aiHelp()}</div>`;
   const c=getCfg()||{},pr=ui.aiProv||c.provider||'anthropic';
   return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3>
   <p class="mute">Running outside claude.ai? Add your own API key to use the AI coach. ${getCfg()?'<span class="badge ok">Key saved</span>':'<span class="badge line">No key</span>'}</p>
@@ -546,7 +546,7 @@ function render(){
   if(!allowed.includes(ui.view))ui.view='setup';
   $('#nav').innerHTML=(S.plan?`<div class="grp">Learn</div>${link('plan','Plan')}${link('project','Final project')}<div class="grp">Progress</div>${link('dashboard','Dashboard & report')}`:`<div class="grp">Get started</div>${link('setup','Setup')}`)+`<div class="end"><div class="grp">Account</div>${link('prefs','Settings')}<div class="saved" id="savedTag">${canSave?'':'Not saving'}</div></div>`;
   const v={setup:setupView,plan:planView,dashboard:dashView,project:projectView,report:reportView,prefs:prefsView}[ui.view]();
-  const warn=!sample&&inArtifact?(aiState==='checking'?`<p class="card small"><span class="spin"></span>Connecting to your Claude account…</p>`:ui.view==='prefs'?'':`<div class="card" style="margin-bottom:18px"><b>Connect your Claude account</b><br><span class="small">Learning OOP uses your own Claude account for the AI coach. Signed out? Sign in to Claude in this browser using the button below. It brings you straight back to Learning OOP, not to a new chat. Then press <b>Try again</b>.</span><div style="margin-top:12px"><div class="row"><a class="btn alt" href="${APPURL}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Sign in and open Learning OOP</a>${busyBtn('retry','Try again','retryAI','btn')}</div></div>${aiHelp()}</div>`):!sample&&!getCfg()&&ui.view!=='prefs'?`<p class="card small">No AI is connected. Open Learning OOP on claude.ai with your Claude account, or <a href="#prefs" style="color:var(--ink);font-weight:600">add your own API key in Settings</a>.</p>`:'';
+  const warn=!sample&&inArtifact?(aiState==='checking'?`<p class="card small"><span class="spin"></span>Connecting to your Claude account…</p>`:ui.view==='prefs'?'':`<div class="card" style="margin-bottom:18px"><b>The AI coach is not connected yet</b><br><span class="small">Learning OOP uses your own Claude account for the AI coach.</span><ul class="small" style="margin:8px 0 0;padding-left:20px"><li><b>Not signed in?</b> Use <b>Log in</b> at the top of this page, then press <b>Try again</b>.</li><li><b>Signed in and still seeing this?</b> Press <b>Duplicate</b> at the top right of this page. It makes your own copy of Learning OOP, which runs on your Claude account.</li></ul><div style="margin-top:12px"><div class="row">${busyBtn('retry','Try again','retryAI','btn')}</div></div>${aiHelp()}</div>`):!sample&&!getCfg()&&ui.view!=='prefs'?`<p class="card small">No AI is connected. Open Learning OOP on claude.ai with your Claude account, or <a href="#prefs" style="color:var(--ink);font-weight:600">add your own API key in Settings</a>.</p>`:'';
   const note=!canSave?`<p class="err">${esc(storeNote)}</p>`:'';
   $('#main').innerHTML=`<div class="wrap">${note}${warn}${ui.err?`<p class="err" role="alert">${esc(ui.err)}</p>`:''}${v}</div>`;
 }
@@ -704,7 +704,7 @@ Return {"tasks":[{"score":0,"feedback":"1 to 2 sentences"}],"overall":"2 short s
     run('retry',async()=>{
       await initAI();
       if(!docRef){storeNote='';canSave=true;const before=JSON.stringify(S);await initStore();if(docRef&&canSave&&JSON.stringify(S)===before)save()}
-      if(!sample)throw new Error('Still not connected. If you are signed out, use "Sign in and open Learning OOP". If you are already signed in, this link may not give your account AI access.');
+      if(!sample)throw new Error('Still not connected. If you are signed in, press Duplicate at the top right of this page to make your own copy.');
     });
   },
   aiSave(){
