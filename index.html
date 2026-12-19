@@ -253,6 +253,8 @@ async function initAI(){try{sample=await claude.use('sample')}catch(e){sample=nu
 /* ---------- AI ---------- */
 const sys=()=>`You are the coach inside "Learning OOP", a focused learning app. Today is ${today()}. The learner's subject is: ${S.subject||'not chosen yet'}. Stay strictly on this subject. Reply with valid JSON only, no text outside the JSON.`;
 const AIKEY='learning-oop-ai';
+const inArtifact=typeof window.claude!=='undefined'&&!!window.claude&&typeof window.claude.use==='function';
+const SIGNIN='https://claude.ai/login';
 function getCfg(){try{const c=JSON.parse(localStorage.getItem(AIKEY)||'null');return c&&c.key?c:null}catch(e){return null}}
 function parseJSON(t){
   t=String(t||'').replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'').trim();
@@ -283,6 +285,7 @@ async function byoCall(c,prompt){
 }
 async function ai(prompt,tier){
   if(!sample){
+    if(inArtifact)throw new Error('Sign in to your Claude account to use the AI coach, then reload this page.');
     const c=getCfg();
     if(c)return byoCall(c,prompt);
     throw new Error('No AI is connected. Open Learning OOP on claude.ai with your Claude account, or add your own API key in Settings → AI connection.');
@@ -497,6 +500,7 @@ function reportText(){
 
 function aiSection(){
   if(sample)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p class="mute">Connected through your Claude account.</p></div>`;
+  if(inArtifact)return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3><p class="mute">Not connected. Sign in to your Claude account, then reload this page.</p><a class="btn alt" href="${SIGNIN}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">Sign in to Claude</a></div>`;
   const c=getCfg()||{},pr=ui.aiProv||c.provider||'anthropic';
   return`<div class="sect"><h3 style="margin-bottom:8px">AI connection</h3>
   <p class="mute">Running outside claude.ai? Add your own API key to use the AI coach. ${getCfg()?'<span class="badge ok">Key saved</span>':'<span class="badge line">No key</span>'}</p>
@@ -539,7 +543,7 @@ function render(){
   if(!allowed.includes(ui.view))ui.view='setup';
   $('#nav').innerHTML=(S.plan?`<div class="grp">Learn</div>${link('plan','Plan')}${link('project','Final project')}<div class="grp">Progress</div>${link('dashboard','Dashboard & report')}`:`<div class="grp">Get started</div>${link('setup','Setup')}`)+`<div class="end"><div class="grp">Account</div>${link('prefs','Settings')}<div class="saved" id="savedTag">${canSave?'':'Not saving'}</div></div>`;
   const v={setup:setupView,plan:planView,dashboard:dashView,project:projectView,report:reportView,prefs:prefsView}[ui.view]();
-  const warn=!sample&&!getCfg()&&ui.view!=='prefs'?`<p class="card small">No AI is connected. Open Learning OOP on claude.ai with your Claude account, or <a href="#prefs" style="color:var(--ink);font-weight:600">add your own API key in Settings</a>.</p>`:'';
+  const warn=!sample&&inArtifact?`<div class="score" style="margin-bottom:18px"><div style="flex:1;min-width:220px"><b>Sign in to Claude to start</b><br><span class="small">Learning OOP uses your own Claude account for the AI coach and saves your progress privately. Sign in, then reload this page.</span></div><a class="btn" href="${SIGNIN}" target="_blank" rel="noopener" style="background:var(--acc-ink);color:var(--acc);text-decoration:none;display:inline-flex;align-items:center">Sign in to Claude</a></div>`:!sample&&!getCfg()&&ui.view!=='prefs'?`<p class="card small">No AI is connected. Open Learning OOP on claude.ai with your Claude account, or <a href="#prefs" style="color:var(--ink);font-weight:600">add your own API key in Settings</a>.</p>`:'';
   const note=!canSave?`<p class="err">${esc(storeNote)}</p>`:'';
   $('#main').innerHTML=`<div class="wrap">${note}${warn}${ui.err?`<p class="err" role="alert">${esc(ui.err)}</p>`:''}${v}</div>`;
 }

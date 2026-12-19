@@ -58,6 +58,7 @@ Unlocks when every unit is passed. The coach sets a project that combines all yo
 Learning OOP is built to run as a **Claude artifact** on claude.ai. There:
 - each person uses **their own Claude account** for the AI coach (they approve it on first use)
 - progress is saved privately per user and syncs across devices
+- anyone not signed in sees a **Sign in to Claude** prompt; the API key option never appears there
 
 ### Running it elsewhere (GitHub Pages or your computer)
 Open `index.html` in a browser, or turn on GitHub Pages for this repo. Outside claude.ai the AI coach needs **your own API key**:
